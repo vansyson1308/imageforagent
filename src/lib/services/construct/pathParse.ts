@@ -133,15 +133,31 @@ function arcToCubics(
   return out;
 }
 
+/** Một segment, và nó có kết thúc đúng tại điểm cuối của lệnh gốc hay không (cung A tách thành nhiều C). */
+export interface PathStep {
+  readonly segment: Segment2D;
+  readonly anchor: boolean;
+}
+
 /**
  * Parse path data → Segment2D[] chuẩn hoá.
  * @param context tên shape (cho thông điệp lỗi)
  */
 export function parsePathData(d: string, context: string): Segment2D[] {
+  return parsePathCommands(d, context).map((step) => step.segment);
+}
+
+/** Như parsePathData, giữ lại chỗ mỗi lệnh gốc kết thúc. */
+export function parsePathCommands(d: string, context: string): PathStep[] {
   const tokens = tokenize(d, context);
   if (tokens.length === 0) fail(context, "empty path data");
 
-  const out: Segment2D[] = [];
+  const steps: PathStep[] = [];
+  const out = {
+    push: (...segments: Segment2D[]) => {
+      segments.forEach((segment, i) => steps.push({ segment, anchor: i === segments.length - 1 }));
+    },
+  };
   let i = 0;
   let cursor: Vec2 = [0, 0];
   let subpathStart: Vec2 = [0, 0];
@@ -279,5 +295,5 @@ export function parsePathData(d: string, context: string): Segment2D[] {
         fail(context, `unsupported command "${command}"`);
     }
   }
-  return out;
+  return steps;
 }
