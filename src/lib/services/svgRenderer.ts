@@ -1,6 +1,7 @@
 import sharp from "sharp";
 import { AppError } from "@/lib/services/apiError";
 import { MAX_SVG_BYTES } from "@/lib/config/limits";
+import { compileInkStrokes } from "@/lib/services/inkStroke";
 
 /**
  * svgRenderer — the security-critical core of the zero-key engine.
@@ -175,6 +176,7 @@ const SVG_XMLNS =
 /**
  * Compose the full SVG document: fixed logical viewBox (agent contract)
  * + exact pixel width/height (render target) + project defs + frame body.
+ * Variable-width strokes (`x:w`) become plain filled paths here.
  * Pure — snapshot-tested.
  */
 export function composeSvgDocument(
@@ -187,8 +189,8 @@ export function composeSvgDocument(
   const target = renderTarget(aspectRatio, resolution);
   return [
     `<svg ${SVG_XMLNS} viewBox="0 0 ${logical.w} ${logical.h}" width="${target.w}" height="${target.h}">`,
-    `<defs>${defs ?? ""}</defs>`,
-    frameSvg,
+    `<defs>${compileInkStrokes(defs ?? "")}</defs>`,
+    compileInkStrokes(frameSvg),
     `</svg>`,
   ].join("\n");
 }
@@ -213,6 +215,8 @@ export async function renderArtwork(
   aspectRatio: string,
   resolution: string,
 ): Promise<Buffer> {
+  // Outside the try: an x:w mistake has its own hint.
+  // Outside the try: a mistake in an x:w stroke carries its own hint.
   const doc = composeSvgDocument(defs, frameSvg, aspectRatio, resolution);
   try {
     return await sharp(Buffer.from(doc)).png().toBuffer();
